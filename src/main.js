@@ -14,6 +14,7 @@ import {
 import {rentBalanceForResident, renderRent, refreshOptions, openForResident, initRent} from './app/rent.js';
 import {
   renderElectricity,
+  openManualElectricityPayment,
   shareBill,
   meterReadingsForFlat,
   meterValueFor,
@@ -56,6 +57,7 @@ Object.assign(window, {
   renderResidents,
   renderRent,
   renderElectricity,
+  openManualElectricityPayment,
   shareBill,
   renderRooms,
   renderReports,

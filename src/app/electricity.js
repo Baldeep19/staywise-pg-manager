@@ -8,7 +8,7 @@ import {renderIcons} from './icons.js';
 
 export function renderElectricity() {
   document.getElementById('pageContent').innerHTML = state.bills.length
-    ? `<table class="table"><thead><tr><th>Resident</th><th>Flat</th><th>Received</th><th>Amount</th><th>Due date</th><th>Status</th><th>Payment</th><th></th></tr></thead><tbody>${state.bills.map((b) => `<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.flat)}</td><td>${esc(b.month)}</td><td>₹${Number(b.amount).toLocaleString('en-IN')}</td><td>${esc(b.due)}</td><td>${statusPill(b.status)}</td><td>${['Paid', 'Waived'].includes(b.status) ? '—' : `<button class="link" onclick="openElectricityPayment('${b.id}')">Record payment</button>`}</td><td><button class="link" onclick="shareBill('${b.id}')">WhatsApp</button></td></tr>`).join('')}</tbody></table>`
+    ? `<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="primary" onclick="openManualElectricityPayment()">＋ Manual payment</button></div><table class="table"><thead><tr><th>Resident</th><th>Flat</th><th>Received</th><th>Amount</th><th>Due date</th><th>Status</th><th>Payment</th><th></th></tr></thead><tbody>${state.bills.map((b) => `<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.flat)}</td><td>${esc(b.month)}</td><td>₹${Number(b.amount).toLocaleString('en-IN')}</td><td>${esc(b.due)}</td><td>${statusPill(b.status)}</td><td>${['Paid', 'Waived'].includes(b.status) ? '—' : `<button class="link" onclick="openElectricityPayment('${b.id}')">Record payment</button>`}</td><td><button class="link" onclick="shareBill('${b.id}')">WhatsApp</button></td></tr>`).join('')}</tbody></table>`
     : emptyState({
         icon: 'zap',
         title: 'No electricity bills yet',
@@ -16,6 +16,22 @@ export function renderElectricity() {
         action: {label: '＋ Create electricity bills', onclick: "openModal('electricityModal')", primary: true}
       });
   renderIcons();
+}
+
+export function openManualElectricityPayment() {
+  const bills = state.bills.filter((b) => !['Paid', 'Waived'].includes(b.status) && Number(b.amount) > Number(b.paid_amount || 0));
+  if (!bills.length) return toast('No outstanding electricity bills available.');
+  const box = document.createElement('div');
+  box.className = 'overlay show';
+  box.innerHTML = `<div class="modal"><div class="modalhead"><div><h2>Manual electricity payment</h2><p>Choose the tenant and bill to record a payment.</p></div><button type="button" class="close">×</button></div><form><div class="field"><label>Tenant / bill *</label><select name="billId" required>${bills.map((b) => `<option value="${esc(b.id)}">${esc(b.name)} · ${esc(b.flat)} · ${esc(b.month)} · Remaining ₹${(Number(b.amount) - Number(b.paid_amount || 0)).toLocaleString('en-IN')}</option>`).join('')}</select></div><div class="formactions"><button type="button" class="secondary close">Cancel</button><button class="primary">Continue to payment</button></div></form></div>`;
+  box.querySelectorAll('.close').forEach((x) => (x.onclick = () => box.remove()));
+  box.querySelector('form').onsubmit = (e) => {
+    e.preventDefault();
+    const id = new FormData(e.target).get('billId');
+    box.remove();
+    window.openElectricityPayment?.(id);
+  };
+  document.body.appendChild(box);
 }
 
 export function shareBill(id) {
