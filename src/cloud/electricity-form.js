@@ -21,6 +21,7 @@ export function initElectricityCloudForms() {
       e.stopImmediatePropagation();
       const fd = new FormData(form),
         month = String(fd.get('month') || ''),
+        customSplit = fd.has('customSplit'),
         readingDate = String(fd.get('readingDate') || ''),
         due = String(fd.get('due') || ''),
         mainAmount = Number(fd.get('mainBillAmount')),
@@ -35,17 +36,13 @@ export function initElectricityCloudForms() {
           const rawAmount = String(fd.get('amount_' + i) || ''),
             amount = Number(rawAmount),
             side = String(fd.get('meter_side_' + i) || '');
-          if (rawAmount.trim() === '' || !Number.isFinite(amount) || amount < 0 || !['left', 'right'].includes(side))
+          if (rawAmount.trim() === '' || !Number.isFinite(amount) || amount < 0 || (!customSplit && !['left', 'right'].includes(side)))
             invalidResident = r.name;
           else selected.push({r, amount, side});
         }
       });
       if (invalidResident)
-        return alert(
-          'Assign ' +
-            invalidResident +
-            ' to Room 1 · Left meter or Room 2 · Right meter and check their calculated amount.'
-        );
+        return alert(customSplit ? 'Enter a valid custom amount for ' + invalidResident + '.' : 'Assign ' + invalidResident + ' to Room 1 · Left meter or Room 2 · Right meter and check their calculated amount.');
       if (!selected.length)
         return alert('Select at least one resident and assign them to Room 1 · Left meter or Room 2 · Right meter.');
       const readingValues = {
@@ -54,9 +51,9 @@ export function initElectricityCloudForms() {
         previous_room2_reading: String(fd.get('prev_room2_' + flatIndex) || ''),
         current_room2_reading: String(fd.get('current_room2_' + flatIndex) || '')
       };
-      if (Object.values(readingValues).some((v) => v.trim() === ''))
+      if (!customSplit && Object.values(readingValues).some((v) => v.trim() === ''))
         return alert('Enter previous and current readings for both the left and right meters.');
-      for (const room of [1, 2])
+      for (const room of customSplit ? [] : [1, 2])
         if (
           Number(readingValues['current_room' + room + '_reading']) <
           Number(readingValues['previous_room' + room + '_reading'])
@@ -65,16 +62,16 @@ export function initElectricityCloudForms() {
       const leftUnits = Number(readingValues.current_room1_reading) - Number(readingValues.previous_room1_reading),
         rightUnits = Number(readingValues.current_room2_reading) - Number(readingValues.previous_room2_reading),
         totalUnits = leftUnits + rightUnits;
-      if (!(mainAmount >= 0) || !Number.isFinite(mainAmount))
+      if (!customSplit && (!(mainAmount >= 0) || !Number.isFinite(mainAmount)))
         return alert('Enter a valid main bill amount for this flat.');
-      if (!(commonTotal >= 0) || !Number.isFinite(commonTotal))
+      if (!customSplit && (!(commonTotal >= 0) || !Number.isFinite(commonTotal)))
         return alert('Enter a valid building common meter charge.');
-      if (mainAmount > 0 && totalUnits <= 0) return alert('Meter units are required to split the main bill.');
-      if (leftUnits > 0 && !selected.some((x) => x.side === 'left'))
+      if (!customSplit && mainAmount > 0 && totalUnits <= 0) return alert('Meter units are required to split the main bill.');
+      if (!customSplit && leftUnits > 0 && !selected.some((x) => x.side === 'left'))
         return alert('Room 1 · Left meter has units consumed. Assign at least one resident to it.');
-      if (rightUnits > 0 && !selected.some((x) => x.side === 'right'))
+      if (!customSplit && rightUnits > 0 && !selected.some((x) => x.side === 'right'))
         return alert('Room 2 · Right meter has units consumed. Assign at least one resident to it.');
-      for (const item of selected) {
+      for (const item of customSplit ? [] : selected) {
         if (item.r.id && item.r.meter_side !== item.side) {
           const {error} = await supabase
             .from('residents')
@@ -94,13 +91,13 @@ export function initElectricityCloudForms() {
         common_meter_total: commonTotal,
         ...Object.fromEntries(Object.entries(readingValues).map(([k, v]) => [k, Number(v)]))
       };
-      const {data: storedReadings, error: readingError} = await supabase
+      const {data: storedReadings, error: readingError} = customSplit ? {data: null, error: null} : await supabase
         .from('electricity_meter_readings')
         .upsert(meterPayload, {onConflict: 'property_id,flat_id,billing_month'})
         .select()
         .single();
       if (readingError) return alert('Meter readings and bill amounts were not saved: ' + readingError.message);
-      window.pgElectricityReadings = (window.pgElectricityReadings || [])
+      if (!customSplit) window.pgElectricityReadings = (window.pgElectricityReadings || [])
         .filter(
           (old) =>
             !(String(old.flat_id) === String(storedReadings.flat_id) && String(old.billing_month).slice(0, 7) === month)

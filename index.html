@@ -622,10 +622,10 @@
             </div>
             <div class="field full">
               <label>Meter readings and residents *</label>
+              <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin:6px 0"><input type="checkbox" name="customSplit" onchange="renderBillResidents()" /> Custom tenant amounts (for mid-cycle move-in / move-out)</label>
               <div id="billResidents" style="display: grid; gap: 8px"></div>
               <span class="hint"
-                >Room 1 is the left meter; Room 2 is the right meter. Main bill is split by units used, then by
-                residents mapped to each room. Calculated resident amounts stay editable.</span
+                >Use custom tenant amounts when a resident vacates or joins during the billing cycle. Select each tenant and enter the exact amount to track separately. Otherwise, Room 1 is the left meter and Room 2 is the right meter.</span
               >
             </div>
             <div class="field">

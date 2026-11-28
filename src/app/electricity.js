@@ -147,9 +147,12 @@ export function selectedFlatIndex() {
 export function renderBillResidents() {
   const form = document.getElementById('electricityForm'),
     select = form.elements.selectedFlat,
+    customSplit = Boolean(form.elements.customSplit?.checked),
     flatList = window.pgFlats || [],
     month = form.elements.month.value || new Date().toISOString().slice(0, 7),
     panel = document.getElementById('billResidents');
+  if (form.elements.mainBillAmount) form.elements.mainBillAmount.required = !customSplit;
+  if (form.elements.readingDate) form.elements.readingDate.required = !customSplit;
   if (!select.options.length || select.options.length === 1)
     select.innerHTML =
       '<option value="">Choose a flat</option>' +
@@ -157,6 +160,14 @@ export function renderBillResidents() {
   const flatIndex = selectedFlatIndex();
   if (flatIndex < 0) {
     panel.innerHTML = '<span class="hint">Choose a flat to enter its readings and calculate resident shares.</span>';
+    return;
+  }
+  if (customSplit) {
+    const flat = flatList[flatIndex].flat_number;
+    const people = state.residents.filter((r) => r.room === flat);
+    panel.innerHTML = '<input type="checkbox" name="flat_' + flatIndex + '" checked hidden><div class="hint" style="margin:0 0 8px">Custom mode: select the old/new tenant(s) and enter each exact electricity amount. Meter readings are not required.</div><div style="display:grid;gap:7px">' +
+      (people.length ? people.map((r) => { const ri = state.residents.indexOf(r); return '<div style="display:grid;grid-template-columns:auto minmax(120px,1fr) minmax(110px,140px);align-items:center;gap:7px;background:var(--surface-2);border-radius:8px;padding:8px"><input type="checkbox" name="include_' + ri + '" value="' + esc(r.name) + '" checked style="accent-color:var(--green)"><span style="font-size:11px">' + esc(r.name) + '</span><label style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted)">₹ <input type="number" min="0" step="0.01" name="amount_' + ri + '" placeholder="Enter amount" required style="width:100%;border:1px solid #dfe8e2;border-radius:7px;padding:7px;font-size:11px"></label></div>'; }).join('') : '<span class="tiny">No residents are assigned to this flat.</span>') + '</div>';
+    updateElectricityMessagePreview();
     return;
   }
   const flatRecord = flatList[flatIndex],
